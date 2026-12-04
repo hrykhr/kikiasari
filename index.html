@@ -65,6 +65,7 @@
     border-radius:10px;padding:13px 22px;font-size:16px;font-weight:800;cursor:pointer}
   .play-btn:hover{background:var(--accent2)}
   .play-btn:disabled{opacity:.55;cursor:wait}
+  .play-btn.sub{background:transparent;border:1px solid var(--accent);color:var(--accent2);margin-left:10px}
   .play-note{color:var(--muted);font-size:12px;margin-top:8px}
   .tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
   .chip{background:var(--panel2);border:1px solid var(--line);color:var(--text);
@@ -364,6 +365,7 @@ function renderTrack() {
       + '<div class="d-artist">' + esc(track.artist) + '</div>'
       + '<div class="d-album">' + esc(track.album || '') + (track.year ? '（' + track.year + '）' : '') + '</div>'
       + '<button class="play-btn" id="playBtn">▶ YouTube Music で聴く</button>'
+      + '<button class="play-btn sub" id="searchBtn">🔍 検索で選ぶ</button>'
       + '<div class="play-note">videoId が引けた曲はそのまま再生ページへ、引けない曲は検索結果へ飛びます</div>'
       + '</div></div>'
       + '<div class="tags">' + (track.tags || []).map(function (tg) {
@@ -401,6 +403,10 @@ function renderTrack() {
           window.open('https://music.youtube.com/search?q=' + encodeURIComponent(track.artist + ' ' + track.title), 'ytmPlayer');
         }
       });
+    });
+    var searchBtn = document.getElementById('searchBtn');
+    searchBtn.addEventListener('click', function () {
+      window.open('https://music.youtube.com/search?q=' + encodeURIComponent(track.artist + ' ' + track.title), 'ytmPlayer');
     });
   });
 }
