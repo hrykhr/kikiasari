@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>聞き漁りアプリ v0.1</title>
+<style>
+  :root{
+    --bg:#0d0b09; --panel:#1d1712; --panel2:#261d15; --line:#3a2d20;
+    --text:#f2e9e0; --muted:#b8a894; --accent:#e8541d; --accent2:#ff7a3c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;}
+  a{color:var(--accent2)}
+  header.site{position:sticky;top:0;z-index:20;background:rgba(13,11,9,.94);
+    border-bottom:2px solid var(--accent);padding:10px 16px;
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .logo{font-size:24px;font-weight:800;letter-spacing:.08em;cursor:pointer}
+  .logo span{color:var(--accent)}
+  .logo-sub{color:var(--muted);font-size:12px}
+  .demo-badge{background:var(--accent);color:#fff;font-size:12px;font-weight:700;
+    padding:3px 10px;border-radius:999px}
+  .hbtn{margin-left:auto;background:var(--panel2);color:var(--text);
+    border:1px solid var(--line);border-radius:8px;padding:8px 14px;
+    font-size:14px;cursor:pointer}
+  .hbtn:hover{border-color:var(--accent)}
+  main{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+  .status{color:var(--muted);font-size:14px;padding:20px 0}
+  /* --- home --- */
+  .home-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 16px}
+  .home-head h2{margin:0;font-size:20px}
+  .shuffle-btn{background:var(--accent);color:#fff;border:none;border-radius:8px;
+    padding:10px 18px;font-size:15px;font-weight:700;cursor:pointer}
+  .shuffle-btn:hover{background:var(--accent2)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    overflow:hidden;cursor:pointer;text-align:left;padding:0;color:var(--text);width:100%}
+  .card:hover{border-color:var(--accent)}
+  .card img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#000}
+  .card .cbody{padding:10px 12px 12px}
+  .card .ctitle{font-size:16px;font-weight:700;line-height:1.4}
+  .card .cartist{color:var(--muted);font-size:14px;margin-top:2px}
+  .card .cmeta{color:var(--muted);font-size:12px;margin-top:6px}
+  .ybadge{display:inline-block;background:var(--panel2);border:1px solid var(--line);
+    border-radius:6px;padding:1px 7px;font-size:12px;color:var(--accent2)}
+  /* --- breadcrumb --- */
+  .crumbs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 14px;font-size:13px}
+  .crumbs .sep{color:var(--muted)}
+  .crumb{background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    border-radius:999px;padding:4px 12px;cursor:pointer;font-size:13px}
+  .crumb.current{border-color:var(--accent);color:var(--accent2);cursor:default}
+  .back-btn{background:none;border:1px solid var(--line);color:var(--text);
+    border-radius:8px;padding:7px 14px;cursor:pointer;font-size:14px}
+  .back-btn:hover{border-color:var(--accent)}
+  /* --- detail --- */
+  .detail{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:26px;align-items:start}
+  @media (max-width:899px){.detail{grid-template-columns:1fr}}
+  .d-head{display:flex;gap:18px;flex-wrap:wrap}
+  .d-head img{width:190px;height:190px;object-fit:cover;border-radius:12px;background:#000}
+  .d-title{font-size:27px;font-weight:800;line-height:1.35;margin:2px 0 4px}
+  .d-artist{font-size:19px;color:var(--accent2)}
+  .d-album{color:var(--muted);font-size:15px;margin-top:4px}
+  .play-btn{margin-top:14px;background:var(--accent);color:#fff;border:none;
+    border-radius:10px;padding:13px 22px;font-size:16px;font-weight:800;cursor:pointer}
+  .play-btn:hover{background:var(--accent2)}
+  .play-btn:disabled{opacity:.55;cursor:wait}
+  .play-note{color:var(--muted);font-size:12px;margin-top:8px}
+  .tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .chip{background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    border-radius:999px;padding:5px 13px;font-size:13px;cursor:pointer}
+  .chip:hover{border-color:var(--accent);color:var(--accent2)}
+  .review{margin-top:22px;font-size:18px;line-height:1.9;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px}
+  .review p{margin:0 0 1.1em}
+  .review p:last-child{margin-bottom:0}
+  aside.related{position:sticky;top:70px}
+  @media (max-width:899px){aside.related{position:static}}
+  .rel-block{background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:14px 14px 8px;margin-bottom:16px}
+  .rel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .rel-head h3{margin:0;font-size:16px;color:var(--accent2)}
+  .rel-shuffle{background:none;border:1px solid var(--line);color:var(--text);
+    border-radius:8px;padding:5px 11px;cursor:pointer;font-size:13px}
+  .rel-shuffle:hover{border-color:var(--accent)}
+  .rel-card{display:flex;gap:11px;width:100%;background:none;border:none;border-top:1px solid var(--line);
+    padding:10px 2px;cursor:pointer;text-align:left;color:var(--text);align-items:center}
+  .rel-card img{width:52px;height:52px;object-fit:cover;border-radius:7px;background:#000;flex:none}
+  .rel-card .rt{font-size:15px;font-weight:700;line-height:1.35}
+  .rel-card .ra{font-size:13px;color:var(--muted)}
+  .rel-card .rm{font-size:12px;color:var(--accent2)}
+  .rel-none{color:var(--muted);font-size:13px;padding:8px 2px 12px}
+  /* --- tag view --- */
+  .tag-head h2{font-size:21px;margin:4px 0 14px}
+  footer.site{color:var(--muted);font-size:12px;text-align:center;padding:26px 10px 34px}
+</style>
+</head>
+<body>
+<header class="site">
+  <div>
+    <div class="logo" id="logoBtn">聞き<span>漁り</span></div>
+    <div class="logo-sub">レビューを読みながら、芋づる式に聴き漁る</div>
+  </div>
+  <span class="demo-badge" id="demoBadge" style="display:none">デモ表示中（サンプルデータ）</span>
+  <button class="hbtn" id="homeBtn">🏠 最初に戻る</button>
+</header>
+<main id="app"><div class="status">読み込み中…</div></main>
+<footer class="site">聞き漁りアプリ v0.1（たたき台）／ 再生は YouTube Music で開きます</footer>
+
+<script src="sample-data.js"></script>
+<script>
+/* =========================================================
+ * CONFIG — APPLY.md の手順で自分の値に書き換える
+ * API_URL が空のあいだは sample-data.js のデモモードで動く
+ * ========================================================= */
+var CONFIG = {
+  API_URL: 'https://script.google.com/macros/s/AKfycbxqwfkUKm0ZYy4tnqygJvD-9XPq_kVa4X1-UjYo39jPtjvSQfrR6nL1wPcsp_6rY1Q/exec',        // 例: 'https://script.google.com/macros/s/XXXX/exec'
+  API_TOKEN: 'hrykhr'       // GAS 側の API_TOKEN と同じ合言葉
+};
+var DEMO = !CONFIG.API_URL;
+
+/* =========================================================
+ * KikiLogic — 関連曲選出ロジック（純粋関数・テスト対象）
+ * ========================================================= */
+// === KikiLogic BEGIN ===
+var KikiLogic = (function () {
+  function shuffle(arr, rng) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rng() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function pickRandom(list, n, rng) {
+    return shuffle(list, rng || Math.random).slice(0, n);
+  }
+  function sharedTags(a, b) {
+    return (a || []).filter(function (t) { return (b || []).indexOf(t) !== -1; });
+  }
+  // tracks: 索引配列 / currentId: 現在曲 / excludeIds: 除外する id 群（履歴など）
+  // 戻り値: { sameArtist:[track], sameYear:[{track,yearDiff}], sameTag:[{track,shared}] }
+  function related(tracks, currentId, excludeIds, perAxis, rng) {
+    rng = rng || Math.random;
+    perAxis = perAxis || 3;
+    var cur = null;
+    tracks.forEach(function (t) { if (String(t.id) === String(currentId)) cur = t; });
+    var result = { sameArtist: [], sameYear: [], sameTag: [] };
+    if (!cur) return result;
+    var used = {};
+    (excludeIds || []).forEach(function (id) { used[String(id)] = true; });
+    used[String(cur.id)] = true;
+    function pool() { return tracks.filter(function (t) { return !used[String(t.id)]; }); }
+    function mark(list) { list.forEach(function (t) { used[String(t.id)] = true; }); }
+
+    // 軸1: 同じアーティスト（大文字小文字・前後空白を吸収して完全一致）
+    var key = String(cur.artist || '').trim().toLowerCase();
+    var sameArtist = shuffle(pool().filter(function (t) {
+      return String(t.artist || '').trim().toLowerCase() === key;
+    }), rng).slice(0, perAxis);
+    result.sameArtist = sameArtist; mark(sameArtist);
+
+    // 軸2: 同じ年（候補が足りなければ ±1年 → ±2年 の順に段階補完）
+    if (cur.year) {
+      var pickedYear = [];
+      for (var d = 0; d <= 2 && pickedYear.length < perAxis; d++) {
+        var cand = pool().filter(function (t) {
+          return t.year && Math.abs(t.year - cur.year) === d;
+        });
+        var take = shuffle(cand, rng).slice(0, perAxis - pickedYear.length);
+        take.forEach(function (t) { pickedYear.push({ track: t, yearDiff: d }); });
+        mark(take);
+      }
+      result.sameYear = pickedYear;
+    }
+
+    // 軸3: 共通タグ（2件以上一致を優先。なければ1件一致にフォールバック）
+    var scored = pool().map(function (t) {
+      return { track: t, shared: sharedTags(cur.tags, t.tags) };
+    }).filter(function (s) { return s.shared.length >= 1; });
+    var strong = scored.filter(function (s) { return s.shared.length >= 2; });
+    var usePool = strong.length ? strong : scored;
+    usePool.sort(function (a, b) { return b.shared.length - a.shared.length; });
+    // 同点グループ内だけシャッフルして偏りを消す
+    var grouped = [], i, j;
+    for (i = 0; i < usePool.length; i = j) {
+      j = i;
+      while (j < usePool.length && usePool[j].shared.length === usePool[i].shared.length) j++;
+      grouped = grouped.concat(shuffle(usePool.slice(i, j), rng));
+    }
+    result.sameTag = grouped.slice(0, perAxis);
+    return result;
+  }
+  return { shuffle: shuffle, pickRandom: pickRandom, sharedTags: sharedTags, related: related };
+})();
+// === KikiLogic END ===
+
+/* =========================================================
+ * アプリ本体
+ * ========================================================= */
+var LS_KEY = 'kikiasari_v01_state';
+var state = {
+  index: [],        // 索引配列
+  byId: {},         // id -> 索引エントリ
+  trail: [],        // 巡回履歴（id の配列）
+  view: 'home',     // home | track | tag
+  tagName: '',
+  homePicks: [],    // 入口のランダム8曲（id 配列）
+  relSeed: 0        // 再シャッフル用（変わるたび関連曲を引き直す）
+};
+
+function saveState() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      trail: state.trail, view: state.view, tagName: state.tagName, homePicks: state.homePicks
+    }));
+  } catch (e) {}
+}
+function loadState() {
+  try {
+    var s = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    if (s) { state.trail = s.trail || []; state.view = s.view || 'home'; state.tagName = s.tagName || ''; state.homePicks = s.homePicks || []; }
+  } catch (e) {}
+}
+
+function apiUrl(mode, extra) {
+  return CONFIG.API_URL + (CONFIG.API_URL.indexOf('?') === -1 ? '?' : '&')
+    + 'token=' + encodeURIComponent(CONFIG.API_TOKEN) + '&mode=' + mode + (extra || '');
+}
+function fetchJson(url) {
+  return fetch(url).then(function (r) { return r.json(); });
+}
+function loadIndex() {
+  if (DEMO) return Promise.resolve(window.KIKIASARI_SAMPLE.index);
+  return fetchJson(apiUrl('index')).then(function (j) {
+    if (!j.ok) throw new Error(j.error || 'api error');
+    return j.tracks;
+  });
+}
+function loadTrack(id) {
+  if (DEMO) return Promise.resolve(window.KIKIASARI_SAMPLE.tracks[String(id)] || null);
+  return fetchJson(apiUrl('track', '&id=' + encodeURIComponent(id))).then(function (j) {
+    return j.ok ? j.track : null;
+  });
+}
+function loadVideoId(id) {
+  if (DEMO) return Promise.resolve(null);
+  return fetchJson(apiUrl('videoid', '&id=' + encodeURIComponent(id))).then(function (j) {
+    return j.ok ? j.videoId : null;
+  }).catch(function () { return null; });
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function coverImg(url, cls) {
+  if (!url) return '';
+  return '<img class="' + (cls || '') + '" src="' + esc(url) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">';
+}
+function currentId() { return state.trail.length ? state.trail[state.trail.length - 1] : null; }
+
+/* ---------- 画面遷移 ---------- */
+function goHome() {
+  state.view = 'home';
+  if (!state.homePicks.length) reshuffleHome();
+  saveState(); render();
+}
+function reshuffleHome() {
+  state.homePicks = KikiLogic.pickRandom(state.index, 8).map(function (t) { return t.id; });
+}
+function openTrack(id) {
+  id = String(id);
+  if (currentId() !== id) state.trail.push(id);
+  state.view = 'track';
+  state.relSeed++;
+  saveState(); render();
+}
+function goBack() {
+  if (state.trail.length > 1) { state.trail.pop(); state.view = 'track'; }
+  else { state.trail = []; state.view = 'home'; }
+  saveState(); render();
+}
+function jumpToCrumb(idx) {
+  state.trail = state.trail.slice(0, idx + 1);
+  state.view = 'track';
+  saveState(); render();
+}
+function openTag(tag) {
+  state.view = 'tag'; state.tagName = tag; saveState(); render();
+}
+
+/* ---------- 描画 ---------- */
+var app = document.getElementById('app');
+
+function cardHtml(t) {
+  return '<button class="card" data-open="' + esc(t.id) + '">'
+    + coverImg(t.coverUrl)
+    + '<div class="cbody"><div class="ctitle">' + esc(t.title) + '</div>'
+    + '<div class="cartist">' + esc(t.artist) + '</div>'
+    + '<div class="cmeta">' + (t.year ? '<span class="ybadge">' + t.year + '</span> ' : '') + esc(t.album || '') + '</div>'
+    + '</div></button>';
+}
+
+function renderHome() {
+  var picks = state.homePicks.map(function (id) { return state.byId[String(id)]; }).filter(Boolean);
+  app.innerHTML = '<div class="home-head"><h2>🎲 今日の入口（ランダム8曲）</h2>'
+    + '<button class="shuffle-btn" id="reshuffleBtn">🎲 引き直す</button></div>'
+    + '<div class="grid">' + picks.map(cardHtml).join('') + '</div>';
+  document.getElementById('reshuffleBtn').addEventListener('click', function () {
+    reshuffleHome(); saveState(); render();
+  });
+  bindCards();
+}
+
+function renderTag() {
+  var list = state.index.filter(function (t) {
+    return (t.tags || []).indexOf(state.tagName) !== -1; // 完全一致
+  });
+  app.innerHTML = '<button class="back-btn" id="tagBack">← 戻る</button>'
+    + '<div class="tag-head"><h2>🏷 タグ「' + esc(state.tagName) + '」の曲（' + list.length + '件）</h2></div>'
+    + '<div class="grid">' + list.map(cardHtml).join('') + '</div>';
+  document.getElementById('tagBack').addEventListener('click', function () {
+    state.view = state.trail.length ? 'track' : 'home'; saveState(); render();
+  });
+  bindCards();
+}
+
+function crumbsHtml() {
+  if (!state.trail.length) return '';
+  var parts = state.trail.map(function (id, i) {
+    var t = state.byId[String(id)];
+    var label = t ? t.title : id;
+    var cls = i === state.trail.length - 1 ? 'crumb current' : 'crumb';
+    return '<button class="' + cls + '" data-crumb="' + i + '">' + esc(label) + '</button>';
+  });
+  return '<div class="crumbs">'
+    + (state.trail.length > 1 ? '<button class="back-btn" id="backBtn">← 前の曲へ戻る</button>' : '')
+    + '<span class="sep">巡回：</span>' + parts.join('<span class="sep">→</span>') + '</div>';
+}
+
+function relCardHtml(t, note) {
+  return '<button class="rel-card" data-open="' + esc(t.id) + '">'
+    + coverImg(t.coverUrl)
+    + '<span><span class="rt">' + esc(t.title) + '</span><br>'
+    + '<span class="ra">' + esc(t.artist) + '</span>'
+    + (note ? '<br><span class="rm">' + esc(note) + '</span>' : '')
+    + '</span></button>';
+}
+
+function renderTrack() {
+  var id = currentId();
+  if (!id) { renderHome(); return; }
+  app.innerHTML = crumbsHtml() + '<div class="status">レビューを読み込み中…</div>';
+  bindCrumbs();
+  loadTrack(id).then(function (track) {
+    if (!track) { app.innerHTML = crumbsHtml() + '<div class="status">曲が見つかりませんでした。</div>'; bindCrumbs(); return; }
+    var rel = KikiLogic.related(state.index, id, state.trail.slice(0, -1), 3);
+    var html = crumbsHtml()
+      + '<div class="detail"><div>'
+      + '<div class="d-head">' + coverImg(track.coverUrl)
+      + '<div><div class="d-title">' + esc(track.title) + '</div>'
+      + '<div class="d-artist">' + esc(track.artist) + '</div>'
+      + '<div class="d-album">' + esc(track.album || '') + (track.year ? '（' + track.year + '）' : '') + '</div>'
+      + '<button class="play-btn" id="playBtn">▶ YouTube Music で聴く</button>'
+      + '<div class="play-note">videoId が引けた曲はそのまま再生ページへ、引けない曲は検索結果へ飛びます</div>'
+      + '</div></div>'
+      + '<div class="tags">' + (track.tags || []).map(function (tg) {
+          return '<button class="chip" data-tag="' + esc(tg) + '">' + esc(tg) + '</button>';
+        }).join('') + '</div>'
+      + '<div class="review">' + String(track.review || '').split(/\n\s*\n/).map(function (p) {
+          return '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>';
+        }).join('') + '</div>'
+      + '</div>'
+      + '<aside class="related">'
+      + relBlockHtml('同じアーティスト', rel.sameArtist.map(function (t) { return relCardHtml(t, t.album || ''); }), 'artist')
+      + relBlockHtml('同じ年', rel.sameYear.map(function (s) {
+          return relCardHtml(s.track, s.yearDiff === 0 ? String(s.track.year) : String(s.track.year) + '（' + (s.track.year > track.year ? '+' : '−') + Math.abs(s.track.year - track.year) + '年）');
+        }), 'year')
+      + relBlockHtml('共通タグ', rel.sameTag.map(function (s) {
+          return relCardHtml(s.track, '共通: ' + s.shared.join(', '));
+        }), 'tag')
+      + '</aside></div>';
+    app.innerHTML = html;
+    bindCrumbs(); bindCards();
+    document.querySelectorAll('[data-tag]').forEach(function (el) {
+      el.addEventListener('click', function () { openTag(el.getAttribute('data-tag')); });
+    });
+    document.querySelectorAll('[data-reshuffle]').forEach(function (el) {
+      el.addEventListener('click', function () { render(); });
+    });
+    var playBtn = document.getElementById('playBtn');
+    playBtn.addEventListener('click', function () {
+      playBtn.disabled = true; playBtn.textContent = '▶ 探しています…';
+      loadVideoId(id).then(function (videoId) {
+        playBtn.disabled = false; playBtn.textContent = '▶ YouTube Music で聴く';
+        if (videoId) {
+          window.open('https://music.youtube.com/watch?v=' + encodeURIComponent(videoId), '_blank');
+        } else {
+          window.open('https://music.youtube.com/search?q=' + encodeURIComponent(track.artist + ' ' + track.title), '_blank');
+        }
+      });
+    });
+  });
+}
+
+function relBlockHtml(title, cards, key) {
+  return '<div class="rel-block"><div class="rel-head"><h3>' + esc(title) + '</h3>'
+    + '<button class="rel-shuffle" data-reshuffle="' + key + '">🎲 再シャッフル</button></div>'
+    + (cards.length ? cards.join('') : '<div class="rel-none">候補がありません</div>')
+    + '</div>';
+}
+
+function bindCards() {
+  document.querySelectorAll('[data-open]').forEach(function (el) {
+    el.addEventListener('click', function () { openTrack(el.getAttribute('data-open')); });
+  });
+}
+function bindCrumbs() {
+  var back = document.getElementById('backBtn');
+  if (back) back.addEventListener('click', goBack);
+  document.querySelectorAll('[data-crumb]').forEach(function (el) {
+    el.addEventListener('click', function () { jumpToCrumb(parseInt(el.getAttribute('data-crumb'), 10)); });
+  });
+}
+
+function render() {
+  if (state.view === 'tag') renderTag();
+  else if (state.view === 'track' && state.trail.length) renderTrack();
+  else renderHome();
+  window.scrollTo(0, 0);
+}
+
+/* ---------- 起動 ---------- */
+document.getElementById('demoBadge').style.display = DEMO ? '' : 'none';
+document.getElementById('homeBtn').addEventListener('click', function () {
+  state.trail = []; state.view = 'home'; saveState(); render();
+});
+document.getElementById('logoBtn').addEventListener('click', function () {
+  state.trail = []; state.view = 'home'; saveState(); render();
+});
+loadState();
+loadIndex().then(function (index) {
+  state.index = index;
+  state.byId = {};
+  index.forEach(function (t) { state.byId[String(t.id)] = t; });
+  if (!state.homePicks.length) reshuffleHome();
+  if (state.view === 'track' && !state.trail.length) state.view = 'home';
+  render();
+}).catch(function (err) {
+  app.innerHTML = '<div class="status">データの取得に失敗しました：' + esc(err.message || err) + '</div>';
+});
+</script>
+</body>
+</html>
