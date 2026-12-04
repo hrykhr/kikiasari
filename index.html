@@ -244,6 +244,16 @@ function loadTrack(id) {
     return j.ok ? j.track : null;
   });
 }
+var ytmWin = null;
+function openYtm(url) {
+  if (ytmWin) {
+    try {
+      if (!ytmWin.closed) { ytmWin.location.href = url; ytmWin.focus(); return; }
+    } catch (e) { /* 参照が切れていたら新規に開く */ }
+  }
+  ytmWin = window.open(url, 'ytmPlayer');
+}
+
 function loadVideoId(id) {
   if (DEMO) return Promise.resolve(null);
   return fetchJson(apiUrl('videoid', '&id=' + encodeURIComponent(id))).then(function (j) {
@@ -398,15 +408,15 @@ function renderTrack() {
       loadVideoId(id).then(function (videoId) {
         playBtn.disabled = false; playBtn.textContent = '▶ YouTube Music で聴く';
         if (videoId) {
-          window.open('https://music.youtube.com/watch?v=' + encodeURIComponent(videoId), 'ytmPlayer');
+          openYtm('https://music.youtube.com/watch?v=' + encodeURIComponent(videoId));
         } else {
-          window.open('https://music.youtube.com/search?q=' + encodeURIComponent(track.artist + ' ' + track.title), 'ytmPlayer');
+          openYtm('https://music.youtube.com/search?q=' + encodeURIComponent(track.artist + ' ' + track.title));
         }
       });
     });
     var searchBtn = document.getElementById('searchBtn');
     searchBtn.addEventListener('click', function () {
-      window.open('https://music.youtube.com/search?q=' + encodeURIComponent(track.artist + ' ' + track.title), 'ytmPlayer');
+      openYtm('https://music.youtube.com/search?q=' + encodeURIComponent(track.artist + ' ' + track.title));
     });
   });
 }
