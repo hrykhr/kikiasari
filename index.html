@@ -396,9 +396,9 @@ function renderTrack() {
       loadVideoId(id).then(function (videoId) {
         playBtn.disabled = false; playBtn.textContent = '▶ YouTube Music で聴く';
         if (videoId) {
-          window.open('https://music.youtube.com/watch?v=' + encodeURIComponent(videoId), '_blank');
+          window.open('https://music.youtube.com/watch?v=' + encodeURIComponent(videoId), 'ytmPlayer');
         } else {
-          window.open('https://music.youtube.com/search?q=' + encodeURIComponent(track.artist + ' ' + track.title), '_blank');
+          window.open('https://music.youtube.com/search?q=' + encodeURIComponent(track.artist + ' ' + track.title), 'ytmPlayer');
         }
       });
     });
