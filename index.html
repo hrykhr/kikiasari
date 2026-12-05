@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>聞き漁りアプリ v0.1</title>
+<title>聞き漁りアプリ v0.2</title>
 <style>
   :root{
     --bg:#0d0b09; --panel:#1d1712; --panel2:#261d15; --line:#3a2d20;
@@ -90,6 +90,8 @@
   .rel-card .rt{font-size:15px;font-weight:700;line-height:1.35}
   .rel-card .ra{font-size:13px;color:var(--muted)}
   .rel-card .rm{font-size:12px;color:var(--accent2)}
+  .badge{display:inline-block;margin-left:8px;padding:1px 8px;border:1px solid var(--accent);
+    border-radius:999px;font-size:11px;font-weight:700;color:var(--accent2);vertical-align:1px}
   .rel-none{color:var(--muted);font-size:13px;padding:8px 2px 12px}
   /* --- tag view --- */
   .tag-head h2{font-size:21px;margin:4px 0 14px}
@@ -106,7 +108,7 @@
   <button class="hbtn" id="homeBtn">🏠 最初に戻る</button>
 </header>
 <main id="app"><div class="status">読み込み中…</div></main>
-<footer class="site">聞き漁りアプリ v0.1（たたき台）／ 再生は YouTube Music で開きます</footer>
+<footer class="site">聞き漁りアプリ v0.2／ 再生は YouTube Music で開きます</footer>
 
 <script src="sample-data.js"></script>
 <script>
@@ -140,13 +142,13 @@ var KikiLogic = (function () {
     return (a || []).filter(function (t) { return (b || []).indexOf(t) !== -1; });
   }
   // tracks: 索引配列 / currentId: 現在曲 / excludeIds: 除外する id 群（履歴など）
-  // 戻り値: { sameArtist:[track], sameYear:[{track,yearDiff}], sameTag:[{track,shared}] }
+  // 戻り値: { sameArtist:[track], sameYear:[{track,yearDiff}], sameDecade:[track], sameTag:[{track,shared}] }
   function related(tracks, currentId, excludeIds, perAxis, rng) {
     rng = rng || Math.random;
     perAxis = perAxis || 3;
     var cur = null;
     tracks.forEach(function (t) { if (String(t.id) === String(currentId)) cur = t; });
-    var result = { sameArtist: [], sameYear: [], sameTag: [] };
+    var result = { sameArtist: [], sameYear: [], sameDecade: [], sameTag: [] };
     if (!cur) return result;
     var used = {};
     (excludeIds || []).forEach(function (id) { used[String(id)] = true; });
@@ -161,10 +163,10 @@ var KikiLogic = (function () {
     }), rng).slice(0, perAxis);
     result.sameArtist = sameArtist; mark(sameArtist);
 
-    // 軸2: 同じ年（候補が足りなければ ±1年 → ±2年 の順に段階補完）
+    // 軸2: 同じ年（候補が足りなければ ±1年 まで補完。±2年は時代の空気が変わるため使わない）
     if (cur.year) {
       var pickedYear = [];
-      for (var d = 0; d <= 2 && pickedYear.length < perAxis; d++) {
+      for (var d = 0; d <= 1 && pickedYear.length < perAxis; d++) {
         var cand = pool().filter(function (t) {
           return t.year && Math.abs(t.year - cur.year) === d;
         });
@@ -175,7 +177,16 @@ var KikiLogic = (function () {
       result.sameYear = pickedYear;
     }
 
-    // 軸3: 共通タグ（2件以上一致を優先。なければ1件一致にフォールバック）
+    // 軸3: 同じ年代（同じ decade・同年は除く。「その年の空気」ではなく「時代の流れ」で巡る軸）
+    if (cur.year) {
+      var dec = Math.floor(cur.year / 10);
+      var sameDecade = shuffle(pool().filter(function (t) {
+        return t.year && Math.floor(t.year / 10) === dec && t.year !== cur.year;
+      }), rng).slice(0, perAxis);
+      result.sameDecade = sameDecade; mark(sameDecade);
+    }
+
+    // 軸4: 共通タグ（2件以上一致を優先。なければ1件一致にフォールバック）
     var scored = pool().map(function (t) {
       return { track: t, shared: sharedTags(cur.tags, t.tags) };
     }).filter(function (s) { return s.shared.length >= 1; });
@@ -351,10 +362,11 @@ function crumbsHtml() {
     + '<span class="sep">巡回：</span>' + parts.join('<span class="sep">→</span>') + '</div>';
 }
 
-function relCardHtml(t, note) {
+function relCardHtml(t, note, badge) {
   return '<button class="rel-card" data-open="' + esc(t.id) + '">'
     + coverImg(t.coverUrl)
-    + '<span><span class="rt">' + esc(t.title) + '</span><br>'
+    + '<span><span class="rt">' + esc(t.title) + '</span>'
+    + (badge ? '<span class="badge">' + esc(badge) + '</span>' : '') + '<br>'
     + '<span class="ra">' + esc(t.artist) + '</span>'
     + (note ? '<br><span class="rm">' + esc(note) + '</span>' : '')
     + '</span></button>';
@@ -388,8 +400,13 @@ function renderTrack() {
       + '<aside class="related">'
       + relBlockHtml('同じアーティスト', rel.sameArtist.map(function (t) { return relCardHtml(t, t.album || ''); }), 'artist')
       + relBlockHtml('同じ年', rel.sameYear.map(function (s) {
-          return relCardHtml(s.track, s.yearDiff === 0 ? String(s.track.year) : String(s.track.year) + '（' + (s.track.year > track.year ? '+' : '−') + Math.abs(s.track.year - track.year) + '年）');
+          var badge = s.yearDiff === 0 ? String(s.track.year)
+            : String(s.track.year) + ' (' + (s.track.year > track.year ? '+' : '-') + Math.abs(s.track.year - track.year) + '年)';
+          return relCardHtml(s.track, s.track.album || '', badge);
         }), 'year')
+      + relBlockHtml('同じ年代', rel.sameDecade.map(function (t) {
+          return relCardHtml(t, t.album || '', String(Math.floor(t.year / 10) * 10) + 's');
+        }), 'decade')
       + relBlockHtml('共通タグ', rel.sameTag.map(function (s) {
           return relCardHtml(s.track, '共通: ' + s.shared.join(', '));
         }), 'tag')
