@@ -147,13 +147,13 @@ var KikiLogic = (function () {
     return (a || []).filter(function (t) { return (b || []).indexOf(t) !== -1; });
   }
   // tracks: 索引配列 / currentId: 現在曲 / excludeIds: 除外する id 群（履歴など）
-  // 戻り値: { sameArtist:[track], sameYear:[{track,yearDiff}], sameDecade:[track], sameTag:[{track,shared}] }
+  // 戻り値: { sameArtist:[track], sameYear:[{track,yearDiff}], sameDay:[track], sameTag:[{track,shared}], random:[track] }
   function related(tracks, currentId, excludeIds, perAxis, rng) {
     rng = rng || Math.random;
     perAxis = perAxis || 3;
     var cur = null;
     tracks.forEach(function (t) { if (String(t.id) === String(currentId)) cur = t; });
-    var result = { sameArtist: [], sameYear: [], sameDecade: [], sameTag: [] };
+    var result = { sameArtist: [], sameYear: [], sameDay: [], sameTag: [], random: [] };
     if (!cur) return result;
     var used = {};
     (excludeIds || []).forEach(function (id) { used[String(id)] = true; });
@@ -182,13 +182,18 @@ var KikiLogic = (function () {
       result.sameYear = pickedYear;
     }
 
-    // 軸3: 同じ年代（同じ decade・同年は除く。「その年の空気」ではなく「時代の流れ」で巡る軸）
-    if (cur.year) {
-      var dec = Math.floor(cur.year / 10);
-      var sameDecade = shuffle(pool().filter(function (t) {
-        return t.year && Math.floor(t.year / 10) === dec && t.year !== cur.year;
-      }), rng).slice(0, perAxis);
-      result.sameDecade = sameDecade; mark(sameDecade);
+    // 軸3: あの日一緒に聴いた曲（GAS の共起索引 cur.colisten の id 群から引く。
+    // 年代軸はベスト盤・リマスターで年がずれるため v0.4 で廃止し、この軸に差し替えた）
+    if (cur.colisten && cur.colisten.length) {
+      var byId = {};
+      tracks.forEach(function (t) { byId[String(t.id)] = t; });
+      var dayPool = [];
+      cur.colisten.forEach(function (id) {
+        var t = byId[String(id)];
+        if (t && !used[String(t.id)]) dayPool.push(t);
+      });
+      var sameDay = shuffle(dayPool, rng).slice(0, perAxis);
+      result.sameDay = sameDay; mark(sameDay);
     }
 
     // 軸4: 共通タグ（2件以上一致を優先。なければ1件一致にフォールバック）
@@ -206,6 +211,10 @@ var KikiLogic = (function () {
       grouped = grouped.concat(shuffle(usePool.slice(i, j), rng));
     }
     result.sameTag = grouped.slice(0, perAxis);
+    mark(result.sameTag.map(function (s) { return s.track; }));
+
+    // おまかせ: 理屈なしの完全ランダム（残りのプールから）
+    result.random = pickRandom(pool(), perAxis, rng);
     return result;
   }
   return { shuffle: shuffle, pickRandom: pickRandom, sharedTags: sharedTags, related: related };
@@ -423,12 +432,15 @@ function renderTrack() {
             : String(s.track.year) + ' (' + (s.track.year > track.year ? '+' : '-') + Math.abs(s.track.year - track.year) + '年)';
           return relCardHtml(s.track, s.track.album || '', badge);
         }), 'year')
-      + relBlockHtml('同じ年代', rel.sameDecade.map(function (t) {
-          return relCardHtml(t, t.album || '', String(Math.floor(t.year / 10) * 10) + 's');
-        }), 'decade')
+      + relBlockHtml('あの日一緒に聴いた曲', rel.sameDay.map(function (t) {
+          return relCardHtml(t, t.album || '');
+        }), 'day')
       + relBlockHtml('共通タグ', rel.sameTag.map(function (s) {
           return relCardHtml(s.track, '共通: ' + s.shared.join(', '));
         }), 'tag')
+      + relBlockHtml('おまかせ', rel.random.map(function (t) {
+          return relCardHtml(t, t.album || '');
+        }), 'random')
       + '</aside></div>';
     app.innerHTML = html;
     bindCrumbs(); bindCards();
