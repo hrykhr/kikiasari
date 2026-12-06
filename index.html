@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>聞き漁りアプリ v0.2</title>
+<title>聞き漁りアプリ v0.3</title>
 <style>
   :root{
     --bg:#0d0b09; --panel:#1d1712; --panel2:#261d15; --line:#3a2d20;
@@ -95,6 +95,10 @@
   .rel-none{color:var(--muted);font-size:13px;padding:8px 2px 12px}
   /* --- tag view --- */
   .tag-head h2{font-size:21px;margin:4px 0 14px}
+  .search-box{width:100%;max-width:520px;background:var(--panel);color:var(--text);
+    border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:16px;margin:0 0 16px}
+  .search-box:focus{outline:none;border-color:var(--accent)}
+  .now-note{color:var(--muted);font-size:14px;margin:0 0 14px}
   footer.site{color:var(--muted);font-size:12px;text-align:center;padding:26px 10px 34px}
 </style>
 </head>
@@ -105,10 +109,11 @@
     <div class="logo-sub">レビューを読みながら、芋づる式に聴き漁る</div>
   </div>
   <span class="demo-badge" id="demoBadge" style="display:none">デモ表示中（サンプルデータ）</span>
-  <button class="hbtn" id="homeBtn">🏠 最初に戻る</button>
+  <button class="hbtn" id="nowBtn">🎧 今聴いてる曲から</button>
+  <button class="hbtn" id="homeBtn" style="margin-left:0">🏠 最初に戻る</button>
 </header>
 <main id="app"><div class="status">読み込み中…</div></main>
-<footer class="site">聞き漁りアプリ v0.2／ 再生は YouTube Music で開きます</footer>
+<footer class="site">聞き漁りアプリ v0.3／ 再生は YouTube Music で開きます</footer>
 
 <script src="sample-data.js"></script>
 <script>
@@ -327,11 +332,25 @@ function cardHtml(t) {
 
 function renderHome() {
   var picks = state.homePicks.map(function (id) { return state.byId[String(id)]; }).filter(Boolean);
-  app.innerHTML = '<div class="home-head"><h2>🎲 今日の入口（ランダム8曲）</h2>'
+  app.innerHTML = '<input class="search-box" id="searchBox" type="search" placeholder="🔍 アーティスト名・曲名・アルバム名で探して、そこから巡る">'
+    + '<div id="searchResults"></div>'
+    + '<div class="home-head"><h2>🎲 今日の入口（ランダム8曲）</h2>'
     + '<button class="shuffle-btn" id="reshuffleBtn">🎲 引き直す</button></div>'
     + '<div class="grid">' + picks.map(cardHtml).join('') + '</div>';
   document.getElementById('reshuffleBtn').addEventListener('click', function () {
     reshuffleHome(); saveState(); render();
+  });
+  var box = document.getElementById('searchBox');
+  box.addEventListener('input', function () {
+    var q = box.value.trim().toLowerCase();
+    var area = document.getElementById('searchResults');
+    if (!q) { area.innerHTML = ''; return; }
+    var hits = state.index.filter(function (t) {
+      return (t.artist + ' ' + t.title + ' ' + (t.album || '')).toLowerCase().indexOf(q) !== -1;
+    });
+    area.innerHTML = '<div class="now-note">検索結果 ' + hits.length + '件' + (hits.length > 24 ? '（先頭24件を表示）' : '') + '</div>'
+      + '<div class="grid">' + hits.slice(0, 24).map(cardHtml).join('') + '</div><div style="height:22px"></div>';
+    bindCards();
   });
   bindCards();
 }
@@ -465,8 +484,68 @@ function render() {
   window.scrollTo(0, 0);
 }
 
+/* ---------- 今聴いてる曲から巡る ---------- */
+function normKey(s) {
+  return String(s || '').toLowerCase()
+    .replace(/^[\s'’]+/, '')
+    .replace(/\s*[-–—]\s*(remaster(ed)?|radio edit|single version|album version).*$/, '')
+    .replace(/\s*\((remaster(ed)?|radio edit|single version|album version)[^)]*\)\s*$/, '')
+    .replace(/\s+/g, ' ').trim();
+}
+function findByArtistTitle(artist, title) {
+  var a = normKey(artist), t = normKey(title);
+  var hit = null;
+  state.index.forEach(function (x) {
+    if (!hit && normKey(x.artist) === a && normKey(x.title) === t) hit = x;
+  });
+  if (hit) return hit;
+  // アーティスト表記ゆれ対策：曲名一致＋アーティスト部分一致
+  state.index.forEach(function (x) {
+    if (!hit && normKey(x.title) === t &&
+        (normKey(x.artist).indexOf(a) !== -1 || a.indexOf(normKey(x.artist)) !== -1)) hit = x;
+  });
+  return hit;
+}
+function startFromNowPlaying() {
+  var btn = document.getElementById('nowBtn');
+  btn.disabled = true; btn.textContent = '🎧 確認中…';
+  function done() { btn.disabled = false; btn.textContent = '🎧 今聴いてる曲から'; }
+  function handle(listen, isNow) {
+    if (!listen || !listen.track_metadata) {
+      alert('今聴いてる曲が取得できませんでした。少し待ってからもう一度押してみてください。');
+      done(); return;
+    }
+    var md = listen.track_metadata;
+    var hit = findByArtistTitle(md.artist_name, md.track_name);
+    if (hit) {
+      done();
+      openTrack(hit.id);
+    } else {
+      alert((isNow ? '今聴いてる曲' : '最後に聴いた曲') + '「' + md.artist_name + ' – ' + md.track_name + '」は、まだレビューがありませんでした。');
+      done();
+    }
+  }
+  fetch('https://api.listenbrainz.org/1/user/hrykhr/playing-now')
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      var listens = (j.payload && j.payload.listens) || [];
+      if (listens.length) { handle(listens[0], true); return; }
+      return fetch('https://api.listenbrainz.org/1/user/hrykhr/listens?count=1')
+        .then(function (r) { return r.json(); })
+        .then(function (j2) {
+          var l2 = (j2.payload && j2.payload.listens) || [];
+          handle(l2[0] || null, false);
+        });
+    })
+    .catch(function () {
+      alert('ListenBrainz に接続できませんでした。');
+      done();
+    });
+}
+
 /* ---------- 起動 ---------- */
 document.getElementById('demoBadge').style.display = DEMO ? '' : 'none';
+document.getElementById('nowBtn').addEventListener('click', startFromNowPlaying);
 document.getElementById('homeBtn').addEventListener('click', function () {
   state.trail = []; state.view = 'home'; saveState(); render();
 });
