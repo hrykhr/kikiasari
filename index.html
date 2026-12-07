@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>聞き漁りアプリ v0.3</title>
+<title>聞き漁りアプリ v0.5</title>
 <style>
   :root{
     --bg:#0d0b09; --panel:#1d1712; --panel2:#261d15; --line:#3a2d20;
@@ -113,7 +113,7 @@
   <button class="hbtn" id="homeBtn" style="margin-left:0">🏠 最初に戻る</button>
 </header>
 <main id="app"><div class="status">読み込み中…</div></main>
-<footer class="site">聞き漁りアプリ v0.3／ 再生は YouTube Music で開きます</footer>
+<footer class="site">聞き漁りアプリ v0.5／ 再生は YouTube Music で開きます</footer>
 
 <script src="sample-data.js"></script>
 <script>
@@ -571,6 +571,13 @@ loadIndex().then(function (index) {
   index.forEach(function (t) { state.byId[String(t.id)] = t; });
   if (!state.homePicks.length) reshuffleHome();
   if (state.view === 'track' && !state.trail.length) state.view = 'home';
+  // v0.5: HISTORY からのディープリンク（?artist=...&title=...）でその曲を開く
+  var q = new URLSearchParams(location.search);
+  var qa = q.get('artist'), qt = q.get('title');
+  if (qa && qt) {
+    var hit = findByArtistTitle(qa, qt);
+    if (hit) { openTrack(hit.id); return; }
+  }
   render();
 }).catch(function (err) {
   app.innerHTML = '<div class="status">データの取得に失敗しました：' + esc(err.message || err) + '</div>';
