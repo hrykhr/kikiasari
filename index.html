@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>聞き漁りアプリ v0.5</title>
+<title>聞き漁りアプリ v0.6</title>
 <style>
   :root{
     --bg:#0d0b09; --panel:#1d1712; --panel2:#261d15; --line:#3a2d20;
@@ -113,7 +113,7 @@
   <button class="hbtn" id="homeBtn" style="margin-left:0">🏠 最初に戻る</button>
 </header>
 <main id="app"><div class="status">読み込み中…</div></main>
-<footer class="site">聞き漁りアプリ v0.5／ 再生は YouTube Music で開きます</footer>
+<footer class="site">聞き漁りアプリ v0.6／ 再生は YouTube Music で開きます</footer>
 
 <script src="sample-data.js"></script>
 <script>
@@ -153,7 +153,7 @@ var KikiLogic = (function () {
     perAxis = perAxis || 3;
     var cur = null;
     tracks.forEach(function (t) { if (String(t.id) === String(currentId)) cur = t; });
-    var result = { sameArtist: [], sameYear: [], sameDay: [], sameTag: [], random: [] };
+    var result = { sameArtist: [], sameYear: [], sameDay: [], sameTag: [], similarArtist: [], random: [] };
     if (!cur) return result;
     var used = {};
     (excludeIds || []).forEach(function (id) { used[String(id)] = true; });
@@ -212,6 +212,24 @@ var KikiLogic = (function () {
     }
     result.sameTag = grouped.slice(0, perAxis);
     mark(result.sameTag.map(function (s) { return s.track; }));
+
+    // 軸5: 似ているアーティスト（v0.6。ListenBrainz の類似アーティストを GAS が索引の
+    // cur.similar（類似度順のアーティスト key 群）として付けている。類似度が高い順に
+    // 1組ずつ違うアーティストから1曲ずつ拾って、巡りの幅を出す）
+    if (cur.similar && cur.similar.length) {
+      var simPicked = [];
+      for (var si = 0; si < cur.similar.length && simPicked.length < perAxis; si++) {
+        var sk = cur.similar[si];
+        var candS = pool().filter(function (t) {
+          return String(t.artist || '').trim().toLowerCase() === sk;
+        });
+        if (!candS.length) continue;
+        var oneS = shuffle(candS, rng).slice(0, 1);
+        simPicked.push({ track: oneS[0], via: sk });
+        mark(oneS);
+      }
+      result.similarArtist = simPicked;
+    }
 
     // おまかせ: 理屈なしの完全ランダム（残りのプールから）
     result.random = pickRandom(pool(), perAxis, rng);
@@ -438,6 +456,11 @@ function renderTrack() {
       + relBlockHtml('共通タグ', rel.sameTag.map(function (s) {
           return relCardHtml(s.track, '共通: ' + s.shared.join(', '));
         }), 'tag')
+      + ((state.byId[String(id)] && state.byId[String(id)].similar && state.byId[String(id)].similar.length)
+          ? relBlockHtml('似ているアーティスト', rel.similarArtist.map(function (sm) {
+              return relCardHtml(sm.track, sm.track.album || '');
+            }), 'similar')
+          : '')
       + relBlockHtml('おまかせ', rel.random.map(function (t) {
           return relCardHtml(t, t.album || '');
         }), 'random')
