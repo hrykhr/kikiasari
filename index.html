@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>聞き漁りアプリ v0.6</title>
+<title>聞き漁りアプリ v0.7</title>
 <style>
   :root{
     --bg:#0d0b09; --panel:#1d1712; --panel2:#261d15; --line:#3a2d20;
@@ -113,7 +113,7 @@
   <button class="hbtn" id="homeBtn" style="margin-left:0">🏠 最初に戻る</button>
 </header>
 <main id="app"><div class="status">読み込み中…</div></main>
-<footer class="site">聞き漁りアプリ v0.6／ 再生は YouTube Music で開きます</footer>
+<footer class="site">聞き漁りアプリ v0.7／ 再生は YouTube Music で開きます</footer>
 
 <script src="sample-data.js"></script>
 <script>
@@ -148,12 +148,12 @@ var KikiLogic = (function () {
   }
   // tracks: 索引配列 / currentId: 現在曲 / excludeIds: 除外する id 群（履歴など）
   // 戻り値: { sameArtist:[track], sameYear:[{track,yearDiff}], sameDay:[track], sameTag:[{track,shared}], random:[track] }
-  function related(tracks, currentId, excludeIds, perAxis, rng) {
+  function related(tracks, currentId, excludeIds, perAxis, rng, resonanceCandidates) {
     rng = rng || Math.random;
     perAxis = perAxis || 3;
     var cur = null;
     tracks.forEach(function (t) { if (String(t.id) === String(currentId)) cur = t; });
-    var result = { sameArtist: [], sameYear: [], sameDay: [], sameTag: [], similarArtist: [], random: [] };
+    var result = { sameArtist: [], sameYear: [], sameDay: [], sameTag: [], similarArtist: [], resonance: [], random: [] };
     if (!cur) return result;
     var used = {};
     (excludeIds || []).forEach(function (id) { used[String(id)] = true; });
@@ -229,6 +229,24 @@ var KikiLogic = (function () {
         mark(oneS);
       }
       result.similarArtist = simPicked;
+    }
+
+    // 軸6: 響き合う曲（v0.7。ROCK MAGAZINE「響き合うレビュー」と同じ判定で GAS が
+    // 曲詳細に付けてくる候補 resonanceCandidates（スコア順・最大8曲）から引く。
+    // レビュー本文の特徴語のつながりで、共通タグ軸とは別物。他軸・巡回履歴と
+    // 重複する曲は除き、強いつながりから順に拾う）
+    if (resonanceCandidates && resonanceCandidates.length) {
+      var byIdR = {};
+      tracks.forEach(function (t) { byIdR[String(t.id)] = t; });
+      var resoPicked = [];
+      for (var ri = 0; ri < resonanceCandidates.length && resoPicked.length < perAxis; ri++) {
+        var cand = resonanceCandidates[ri];
+        var rt = byIdR[String(cand.id)];
+        if (!rt || used[String(rt.id)]) continue;
+        resoPicked.push({ track: rt, words: cand.words || [] });
+        mark([rt]);
+      }
+      result.resonance = resoPicked;
     }
 
     // おまかせ: 理屈なしの完全ランダム（残りのプールから）
@@ -425,7 +443,7 @@ function renderTrack() {
   bindCrumbs();
   loadTrack(id).then(function (track) {
     if (!track) { app.innerHTML = crumbsHtml() + '<div class="status">曲が見つかりませんでした。</div>'; bindCrumbs(); return; }
-    var rel = KikiLogic.related(state.index, id, state.trail.slice(0, -1), 3);
+    var rel = KikiLogic.related(state.index, id, state.trail.slice(0, -1), 3, null, track.resonance);
     var html = crumbsHtml()
       + '<div class="detail"><div>'
       + '<div class="d-head">' + coverImg(track.coverUrl)
@@ -460,6 +478,11 @@ function renderTrack() {
           ? relBlockHtml('似ているアーティスト', rel.similarArtist.map(function (sm) {
               return relCardHtml(sm.track, sm.track.album || '');
             }), 'similar')
+          : '')
+      + (track.resonance !== undefined
+          ? relBlockHtml('響き合う曲', rel.resonance.map(function (rs) {
+              return relCardHtml(rs.track, rs.words.length ? '響き合う言葉: ' + rs.words.slice(0, 4).join('、') : (rs.track.album || ''));
+            }), 'resonance')
           : '')
       + relBlockHtml('おまかせ', rel.random.map(function (t) {
           return relCardHtml(t, t.album || '');
