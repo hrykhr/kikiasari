@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>聞き漁りアプリ v0.7</title>
+<title>聞き漁りアプリ v0.8</title>
 <style>
   :root{
     --bg:#0d0b09; --panel:#1d1712; --panel2:#261d15; --line:#3a2d20;
@@ -67,6 +67,7 @@
   .play-btn:disabled{opacity:.55;cursor:wait}
   .play-btn.sub{background:transparent;border:1px solid var(--accent);color:var(--accent2);margin-left:10px}
   .play-note{color:var(--muted);font-size:12px;margin-top:8px}
+  .play-note a{color:var(--accent2)}
   .tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
   .chip{background:var(--panel2);border:1px solid var(--line);color:var(--text);
     border-radius:999px;padding:5px 13px;font-size:13px;cursor:pointer}
@@ -113,7 +114,7 @@
   <button class="hbtn" id="homeBtn" style="margin-left:0">🏠 最初に戻る</button>
 </header>
 <main id="app"><div class="status">読み込み中…</div></main>
-<footer class="site">聞き漁りアプリ v0.7／ 再生は YouTube Music で開きます</footer>
+<footer class="site">聞き漁りアプリ v0.8／ 再生は YouTube Music で開きます</footer>
 
 <script src="sample-data.js"></script>
 <script>
@@ -451,8 +452,8 @@ function renderTrack() {
       + '<div class="d-artist">' + esc(track.artist) + '</div>'
       + '<div class="d-album">' + esc(track.album || '') + (track.year ? '（' + track.year + '）' : '') + '</div>'
       + '<button class="play-btn" id="playBtn">▶ YouTube Music で聴く</button>'
-      + '<button class="play-btn sub" id="searchBtn">🔍 検索で選ぶ</button>'
-      + '<div class="play-note">videoId が引けた曲はそのまま再生ページへ、引けない曲は検索結果へ飛びます</div>'
+      + '<div class="play-note">曲を特定して再生ページへ直接飛びます（引けない曲だけ検索結果へ）'
+      + '　<a href="#" id="searchLink">🔍 検索で探し直す</a></div>'
       + '</div></div>'
       + '<div class="tags">' + (track.tags || []).map(function (tg) {
           return '<button class="chip" data-tag="' + esc(tg) + '">' + esc(tg) + '</button>';
@@ -508,8 +509,10 @@ function renderTrack() {
         }
       });
     });
-    var searchBtn = document.getElementById('searchBtn');
-    searchBtn.addEventListener('click', function () {
+    // v0.8: 検索は「探し直し用」の小さなリンクとして残す（通常は上のボタンで直行）
+    var searchLink = document.getElementById('searchLink');
+    searchLink.addEventListener('click', function (ev) {
+      ev.preventDefault();
       openYtm('https://music.youtube.com/search?q=' + encodeURIComponent(track.artist + ' ' + track.title));
     });
   });
