@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>聞き漁りアプリ v0.8</title>
+<title>聞き漁りアプリ v0.9</title>
 <style>
   :root{
     --bg:#0d0b09; --panel:#1d1712; --panel2:#261d15; --line:#3a2d20;
@@ -114,7 +114,7 @@
   <button class="hbtn" id="homeBtn" style="margin-left:0">🏠 最初に戻る</button>
 </header>
 <main id="app"><div class="status">読み込み中…</div></main>
-<footer class="site">聞き漁りアプリ v0.8／ 再生は YouTube Music で開きます</footer>
+<footer class="site">聞き漁りアプリ v0.9／ 再生は YouTube Music で開きます</footer>
 
 <script src="sample-data.js"></script>
 <script>
@@ -315,6 +315,23 @@ function openYtm(url) {
   }
   ytmWin = window.open(url, 'ytmPlayer');
 }
+// v0.9: スマホ対策。videoId解決（非同期）の後に window.open すると
+// ユーザー操作の文脈を失い、ポップアップブロックや検索画面への
+// フォールバックが起きやすい。クリック直後に空タブを開いておき、
+// 解決できたらそのタブを再生ページへ遷移させる（Magazineと同じ方式）。
+function reserveYtmWindow() {
+  if (ytmWin) {
+    try { if (!ytmWin.closed) return ytmWin; } catch (e) { /* 参照切れ */ }
+  }
+  ytmWin = window.open('about:blank', 'ytmPlayer');
+  return ytmWin;
+}
+function navigateYtm(win, url) {
+  if (win) {
+    try { win.location.href = url; win.focus(); return; } catch (e) { /* 下へ */ }
+  }
+  openYtm(url);
+}
 
 function loadVideoId(id) {
   if (DEMO) return Promise.resolve(null);
@@ -499,13 +516,14 @@ function renderTrack() {
     });
     var playBtn = document.getElementById('playBtn');
     playBtn.addEventListener('click', function () {
+      var win = reserveYtmWindow(); // v0.9: 非同期解決の前に空タブを確保（スマホ対策）
       playBtn.disabled = true; playBtn.textContent = '▶ 探しています…';
       loadVideoId(id).then(function (videoId) {
         playBtn.disabled = false; playBtn.textContent = '▶ YouTube Music で聴く';
         if (videoId) {
-          openYtm('https://music.youtube.com/watch?v=' + encodeURIComponent(videoId));
+          navigateYtm(win, 'https://music.youtube.com/watch?v=' + encodeURIComponent(videoId));
         } else {
-          openYtm('https://music.youtube.com/search?q=' + encodeURIComponent(track.artist + ' ' + track.title));
+          navigateYtm(win, 'https://music.youtube.com/search?q=' + encodeURIComponent(track.artist + ' ' + track.title));
         }
       });
     });
