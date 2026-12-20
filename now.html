@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLAYING NOW! v0.1 — 今聴いてる曲のレビュー</title>
+<style>
+  :root{
+    --bg:#0d0b09; --panel:#1d1712; --panel2:#261d15; --line:#3a2d20;
+    --text:#f2e9e0; --muted:#b8a894; --accent:#e8541d; --accent2:#ff7a3c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;}
+  a{color:var(--accent2)}
+  header.site{position:sticky;top:0;z-index:20;background:rgba(13,11,9,.94);
+    border-bottom:2px solid var(--accent);padding:10px 16px;
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .logo{font-size:24px;font-weight:800;letter-spacing:.08em}
+  .logo span{color:var(--accent)}
+  .logo-sub{color:var(--muted);font-size:12px}
+  .hbtn{margin-left:auto;background:var(--panel2);color:var(--text);
+    border:1px solid var(--line);border-radius:8px;padding:8px 14px;
+    font-size:14px;cursor:pointer}
+  .hbtn:hover{border-color:var(--accent)}
+  .hbtn.off{opacity:.55}
+  main{max-width:1080px;margin:0 auto;padding:18px 16px 60px}
+  .status{color:var(--muted);font-size:13px;margin:2px 0 16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .status .live{color:var(--accent2);font-weight:700}
+  .hero{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+  .hero img{width:220px;height:220px;object-fit:cover;border-radius:14px;background:#000}
+  @media (max-width:640px){.hero img{width:150px;height:150px}}
+  .now-label{color:var(--accent2);font-weight:800;font-size:14px;letter-spacing:.12em}
+  .d-title{font-size:30px;font-weight:800;line-height:1.35;margin:4px 0 4px}
+  .d-artist{font-size:20px;color:var(--accent2)}
+  .d-album{color:var(--muted);font-size:15px;margin-top:4px}
+  .tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .chip{background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    border-radius:999px;padding:5px 13px;font-size:13px}
+  .review{margin-top:24px;font-size:18px;line-height:1.9;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px}
+  .review p{margin:0 0 1.1em}
+  .review p:last-child{margin-bottom:0}
+  .unreviewed{margin-top:24px;background:var(--panel);border:1px dashed var(--line);
+    border-radius:12px;padding:20px 24px;color:var(--muted);font-size:16px;line-height:1.8}
+  .corners-head{margin:34px 0 4px;font-size:20px}
+  .corners-note{color:var(--muted);font-size:13px;margin:0 0 14px}
+  .corners{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  @media (max-width:820px){.corners{grid-template-columns:1fr}}
+  .rel-block{background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:14px 14px 8px}
+  .rel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .rel-head h3{margin:0;font-size:16px;color:var(--accent2)}
+  .rel-shuffle{background:none;border:1px solid var(--line);color:var(--text);
+    border-radius:8px;padding:5px 11px;cursor:pointer;font-size:13px}
+  .rel-shuffle:hover{border-color:var(--accent)}
+  .rel-card{display:flex;gap:11px;width:100%;border-top:1px solid var(--line);
+    padding:10px 2px;align-items:center}
+  .rel-card img{width:52px;height:52px;object-fit:cover;border-radius:7px;background:#000;flex:none}
+  .rel-card .rt{font-size:15px;font-weight:700;line-height:1.35}
+  .rel-card .ra{font-size:13px;color:var(--muted)}
+  .rel-card .rm{font-size:12px;color:var(--accent2)}
+  .rel-card .acts{margin-left:auto;display:flex;flex-direction:column;gap:6px;flex:none}
+  .act-btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    border-radius:8px;padding:6px 12px;cursor:pointer;font-size:13px;white-space:nowrap}
+  .act-btn.play{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  .act-btn:hover{border-color:var(--accent)}
+  .act-btn:disabled{opacity:.55;cursor:wait}
+  .badge{display:inline-block;margin-left:8px;padding:1px 8px;border:1px solid var(--accent);
+    border-radius:999px;font-size:11px;font-weight:700;color:var(--accent2);vertical-align:1px}
+  .rel-none{color:var(--muted);font-size:13px;padding:8px 2px 12px}
+  /* --- レビュー覗き見 --- */
+  .peek{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:50;
+    display:flex;align-items:flex-start;justify-content:center;padding:28px 14px;overflow:auto}
+  .peek-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    max-width:760px;width:100%;padding:22px 24px}
+  .peek-box .review{margin-top:16px}
+  footer.site{color:var(--muted);font-size:12px;text-align:center;padding:26px 10px 34px}
+</style>
+</head>
+<body>
+<header class="site">
+  <div>
+    <div class="logo">PLAYING <span>NOW!</span></div>
+    <div class="logo-sub">今聴いてる曲のレビューと、次の一曲</div>
+  </div>
+  <button class="hbtn" id="autoBtn">🔄 自動更新 ON</button>
+  <button class="hbtn" id="refreshBtn" style="margin-left:0">今すぐ確認</button>
+</header>
+<main id="app"><div class="status">読み込み中…</div></main>
+<div id="peekRoot"></div>
+<footer class="site">PLAYING NOW! v0.1／ 聞き漁りのデータと再生解決を流用しています</footer>
+
+<script>
+/* =========================================================
+ * PLAYING NOW! v0.1
+ * 今聴いてる曲（ListenBrainz playing-now）を自動取得し、
+ * レビューを表示。レビューの下に聞き漁りと同じコーナーを並べる。
+ * データ・videoId解決は聞き漁り GAS API をそのまま流用（新規GASなし）。
+ * ========================================================= */
+var CONFIG = {
+  API_URL: 'https://script.google.com/macros/s/AKfycbxqwfkUKm0ZYy4tnqygJvD-9XPq_kVa4X1-UjYo39jPtjvSQfrR6nL1wPcsp_6rY1Q/exec',
+  API_TOKEN: 'hrykhr',
+  LB_USER: 'hrykhr',
+  POLL_MS: 20000,          // playing-now 確認間隔（20秒）
+  INDEX_REFRESH_MS: 5 * 60 * 1000 // 未レビュー曲の索引引き直し間隔
+};
+
+// === KikiLogic BEGIN ===（聞き漁り v0.10 からそのまま流用）
+
+var KikiLogic = (function () {
+  function shuffle(arr, rng) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rng() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function pickRandom(list, n, rng) {
+    return shuffle(list, rng || Math.random).slice(0, n);
+  }
+  function sharedTags(a, b) {
+    return (a || []).filter(function (t) { return (b || []).indexOf(t) !== -1; });
+  }
+  // tracks: 索引配列 / currentId: 現在曲 / excludeIds: 除外する id 群（履歴など）
+  // 戻り値: { sameArtist:[track], sameYear:[{track,yearDiff}], sameDay:[track], sameTag:[{track,shared}], random:[track] }
+  function related(tracks, currentId, excludeIds, perAxis, rng, resonanceCandidates) {
+    rng = rng || Math.random;
+    perAxis = perAxis || 3;
+    var cur = null;
+    tracks.forEach(function (t) { if (String(t.id) === String(currentId)) cur = t; });
+    var result = { sameArtist: [], sameYear: [], sameDay: [], sameTag: [], similarArtist: [], resonance: [], random: [] };
+    if (!cur) return result;
+    var used = {};
+    (excludeIds || []).forEach(function (id) { used[String(id)] = true; });
+    used[String(cur.id)] = true;
+    function pool() { return tracks.filter(function (t) { return !used[String(t.id)]; }); }
+    function mark(list) { list.forEach(function (t) { used[String(t.id)] = true; }); }
+
+    // 軸1: 同じアーティスト（大文字小文字・前後空白を吸収して完全一致）
+    var key = String(cur.artist || '').trim().toLowerCase();
+    var sameArtist = shuffle(pool().filter(function (t) {
+      return String(t.artist || '').trim().toLowerCase() === key;
+    }), rng).slice(0, perAxis);
+    result.sameArtist = sameArtist; mark(sameArtist);
+
+    // 軸2: 同じ年（候補が足りなければ ±1年 まで補完。±2年は時代の空気が変わるため使わない）
+    if (cur.year) {
+      var pickedYear = [];
+      for (var d = 0; d <= 1 && pickedYear.length < perAxis; d++) {
+        var cand = pool().filter(function (t) {
+          return t.year && Math.abs(t.year - cur.year) === d;
+        });
+        var take = shuffle(cand, rng).slice(0, perAxis - pickedYear.length);
+        take.forEach(function (t) { pickedYear.push({ track: t, yearDiff: d }); });
+        mark(take);
+      }
+      result.sameYear = pickedYear;
+    }
+
+    // 軸3: あの日一緒に聴いた曲（GAS の共起索引 cur.colisten の id 群から引く。
+    // 年代軸はベスト盤・リマスターで年がずれるため v0.4 で廃止し、この軸に差し替えた）
+    if (cur.colisten && cur.colisten.length) {
+      var byId = {};
+      tracks.forEach(function (t) { byId[String(t.id)] = t; });
+      var dayPool = [];
+      cur.colisten.forEach(function (id) {
+        var t = byId[String(id)];
+        if (t && !used[String(t.id)]) dayPool.push(t);
+      });
+      var sameDay = shuffle(dayPool, rng).slice(0, perAxis);
+      result.sameDay = sameDay; mark(sameDay);
+    }
+
+    // 軸4: 共通タグ（2件以上一致を優先。なければ1件一致にフォールバック）
+    var scored = pool().map(function (t) {
+      return { track: t, shared: sharedTags(cur.tags, t.tags) };
+    }).filter(function (s) { return s.shared.length >= 1; });
+    var strong = scored.filter(function (s) { return s.shared.length >= 2; });
+    var usePool = strong.length ? strong : scored;
+    usePool.sort(function (a, b) { return b.shared.length - a.shared.length; });
+    // 同点グループ内だけシャッフルして偏りを消す
+    var grouped = [], i, j;
+    for (i = 0; i < usePool.length; i = j) {
+      j = i;
+      while (j < usePool.length && usePool[j].shared.length === usePool[i].shared.length) j++;
+      grouped = grouped.concat(shuffle(usePool.slice(i, j), rng));
+    }
+    result.sameTag = grouped.slice(0, perAxis);
+    mark(result.sameTag.map(function (s) { return s.track; }));
+
+    // 軸5: 似ているアーティスト（v0.6。ListenBrainz の類似アーティストを GAS が索引の
+    // cur.similar（類似度順のアーティスト key 群）として付けている。類似度が高い順に
+    // 1組ずつ違うアーティストから1曲ずつ拾って、巡りの幅を出す）
+    if (cur.similar && cur.similar.length) {
+      var simPicked = [];
+      for (var si = 0; si < cur.similar.length && simPicked.length < perAxis; si++) {
+        var sk = cur.similar[si];
+        var candS = pool().filter(function (t) {
+          return String(t.artist || '').trim().toLowerCase() === sk;
+        });
+        if (!candS.length) continue;
+        var oneS = shuffle(candS, rng).slice(0, 1);
+        simPicked.push({ track: oneS[0], via: sk });
+        mark(oneS);
+      }
+      result.similarArtist = simPicked;
+    }
+
+    // 軸6: 響き合う曲（v0.7。ROCK MAGAZINE「響き合うレビュー」と同じ判定で GAS が
+    // 曲詳細に付けてくる候補 resonanceCandidates（スコア順・最大8曲）から引く。
+    // レビュー本文の特徴語のつながりで、共通タグ軸とは別物。他軸・巡回履歴と
+    // 重複する曲は除き、強いつながりから順に拾う）
+    if (resonanceCandidates && resonanceCandidates.length) {
+      var byIdR = {};
+      tracks.forEach(function (t) { byIdR[String(t.id)] = t; });
+      var resoPicked = [];
+      for (var ri = 0; ri < resonanceCandidates.length && resoPicked.length < perAxis; ri++) {
+        var cand = resonanceCandidates[ri];
+        var rt = byIdR[String(cand.id)];
+        if (!rt || used[String(rt.id)]) continue;
+        resoPicked.push({ track: rt, words: cand.words || [] });
+        mark([rt]);
+      }
+      result.resonance = resoPicked;
+    }
+
+    // おまかせ: 理屈なしの完全ランダム（残りのプールから）
+    result.random = pickRandom(pool(), perAxis, rng);
+    return result;
+  }
+  return { shuffle: shuffle, pickRandom: pickRandom, sharedTags: sharedTags, related: related };
+})();
+
+// === KikiLogic END ===
+
+var state = {
+  index: [], byId: {}, indexAt: 0,
+  auto: true, timer: null,
+  currentKey: '',        // 表示中の曲キー（アーティスト+曲名）
+  currentId: null,       // レビュー索引の id（未レビューなら null）
+  lastCheck: null, lastError: ''
+};
+
+function apiUrl(mode, extra) {
+  return CONFIG.API_URL + '?token=' + encodeURIComponent(CONFIG.API_TOKEN)
+    + '&mode=' + mode + (extra || '');
+}
+function fetchJson(url) { return fetch(url).then(function (r) { return r.json(); }); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function coverImg(url) {
+  if (!url) return '';
+  return '<img src="' + esc(url) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">';
+}
+
+/* ---------- 索引（聞き漁りAPI） ---------- */
+function loadIndex() {
+  return fetchJson(apiUrl('index')).then(function (j) {
+    if (!j.ok) throw new Error(j.error || 'api error');
+    state.index = j.tracks;
+    state.byId = {};
+    state.index.forEach(function (t) { state.byId[String(t.id)] = t; });
+    state.indexAt = Date.now();
+    return state.index;
+  });
+}
+function loadTrack(id) {
+  return fetchJson(apiUrl('track', '&id=' + encodeURIComponent(id))).then(function (j) {
+    return j.ok ? j.track : null;
+  });
+}
+function loadVideoId(id) {
+  return fetchJson(apiUrl('videoid', '&id=' + encodeURIComponent(id))).then(function (j) {
+    return j.ok ? j.videoId : null;
+  }).catch(function () { return null; });
+}
+
+/* ---------- 今聴いてる曲（ListenBrainz） ---------- */
+// レビューアプリと同じ方式：playing-now を直近リストより先に読む。
+// playing-now が空なら「最後に聴いた曲」を表示して追従を続ける。
+function fetchNowPlaying() {
+  return fetchJson('https://api.listenbrainz.org/1/user/' + CONFIG.LB_USER + '/playing-now')
+    .then(function (j) {
+      var listens = (j.payload && j.payload.listens) || [];
+      if (listens.length) return { listen: listens[0], isNow: true };
+      return fetchJson('https://api.listenbrainz.org/1/user/' + CONFIG.LB_USER + '/listens?count=1')
+        .then(function (j2) {
+          var l2 = (j2.payload && j2.payload.listens) || [];
+          return { listen: l2[0] || null, isNow: false };
+        });
+    });
+}
+
+/* ---------- 曲名照合（聞き漁りの「今聴いてる曲から」と同じ寄せ方） ---------- */
+function normKey(s) {
+  return String(s || '').toLowerCase()
+    .replace(/^[\s'’]+/, '')
+    .replace(/\s*[-–—]\s*(remaster(ed)?|radio edit|single version|album version).*$/, '')
+    .replace(/\s*\((remaster(ed)?|radio edit|single version|album version)[^)]*\)\s*$/, '')
+    .replace(/\s+/g, ' ').trim();
+}
+function findByArtistTitle(artist, title) {
+  var a = normKey(artist), t = normKey(title), hit = null;
+  state.index.forEach(function (x) {
+    if (!hit && normKey(x.artist) === a && normKey(x.title) === t) hit = x;
+  });
+  if (hit) return hit;
+  state.index.forEach(function (x) {
+    if (!hit && normKey(x.title) === t &&
+        (normKey(x.artist).indexOf(a) !== -1 || a.indexOf(normKey(x.artist)) !== -1)) hit = x;
+  });
+  return hit;
+}
+
+/* ---------- 再生（聞き漁り v0.10 方式：公式音源・リマスター優先、なければ検索） ---------- */
+var ytmWin = null;
+function reserveYtmWindow() {
+  if (ytmWin) { try { if (!ytmWin.closed) return ytmWin; } catch (e) {} }
+  ytmWin = window.open('about:blank', 'ytmPlayer');
+  return ytmWin;
+}
+function navigateYtm(win, url) {
+  if (win) { try { win.location.href = url; win.focus(); return; } catch (e) {} }
+  ytmWin = window.open(url, 'ytmPlayer');
+}
+function playTrack(t, btn) {
+  var win = reserveYtmWindow(); // 非同期解決の前に空タブ確保（スマホ対策）
+  if (btn) { btn.disabled = true; btn.textContent = '探し中…'; }
+  loadVideoId(t.id).then(function (videoId) {
+    if (btn) { btn.disabled = false; btn.textContent = '▶ 聴く'; }
+    navigateYtm(win, videoId
+      ? 'https://music.youtube.com/watch?v=' + encodeURIComponent(videoId)
+      : 'https://music.youtube.com/search?q=' + encodeURIComponent(t.artist + ' ' + t.title));
+  });
+}
+
+/* ---------- 描画 ---------- */
+var app = document.getElementById('app');
+
+function statusHtml(isNow) {
+  var t = state.lastCheck
+    ? state.lastCheck.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : '—';
+  return '<div class="status"><span class="live">'
+    + (isNow ? '● 再生中' : '○ 最後に聴いた曲') + '</span>'
+    + '<span>最終確認 ' + t + '</span>'
+    + (state.auto ? '<span>20秒ごとに自動確認</span>' : '<span>自動更新 OFF</span>')
+    + (state.lastError ? '<span>' + esc(state.lastError) + '</span>' : '')
+    + '</div>';
+}
+
+function relCardHtml(t, note, badge) {
+  return '<div class="rel-card">' + coverImg(t.coverUrl)
+    + '<span><span class="rt">' + esc(t.title) + '</span>'
+    + (badge ? '<span class="badge">' + esc(badge) + '</span>' : '') + '<br>'
+    + '<span class="ra">' + esc(t.artist) + '</span>'
+    + (note ? '<br><span class="rm">' + esc(note) + '</span>' : '')
+    + '</span><span class="acts">'
+    + '<button class="act-btn play" data-play="' + esc(t.id) + '">▶ 聴く</button>'
+    + '<button class="act-btn" data-peek="' + esc(t.id) + '">📖 レビュー</button>'
+    + '</span></div>';
+}
+function relBlockHtml(title, cards) {
+  return '<div class="rel-block"><div class="rel-head"><h3>' + esc(title) + '</h3>'
+    + '<button class="rel-shuffle" data-reshuffle="1">🎲 再シャッフル</button></div>'
+    + (cards.length ? cards.join('') : '<div class="rel-none">候補がありません</div>')
+    + '</div>';
+}
+
+function cornersHtml(track) {
+  var rel = KikiLogic.related(state.index, track.id, [], 3, null, track.resonance);
+  var blocks = [];
+  blocks.push(relBlockHtml('同じアーティスト', rel.sameArtist.map(function (t) { return relCardHtml(t, t.album || ''); })));
+  blocks.push(relBlockHtml('同じ年', rel.sameYear.map(function (s) {
+    var badge = s.yearDiff === 0 ? String(s.track.year)
+      : String(s.track.year) + ' (' + (s.track.year > track.year ? '+' : '-') + Math.abs(s.track.year - track.year) + '年)';
+    return relCardHtml(s.track, s.track.album || '', badge);
+  })));
+  blocks.push(relBlockHtml('あの日一緒に聴いた曲', rel.sameDay.map(function (t) { return relCardHtml(t, t.album || ''); })));
+  blocks.push(relBlockHtml('共通タグ', rel.sameTag.map(function (s) { return relCardHtml(s.track, '共通: ' + s.shared.join(', ')); })));
+  var entry = state.byId[String(track.id)];
+  if (entry && entry.similar && entry.similar.length) {
+    blocks.push(relBlockHtml('似ているアーティスト', rel.similarArtist.map(function (sm) { return relCardHtml(sm.track, sm.track.album || ''); })));
+  }
+  if (track.resonance !== undefined) {
+    blocks.push(relBlockHtml('響き合う曲', rel.resonance.map(function (rs) {
+      return relCardHtml(rs.track, rs.words.length ? '響き合う言葉: ' + rs.words.slice(0, 4).join('、') : (rs.track.album || ''));
+    })));
+  }
+  blocks.push(relBlockHtml('おまかせ', rel.random.map(function (t) { return relCardHtml(t, t.album || ''); })));
+  return '<h2 class="corners-head">次の一曲コーナー</h2>'
+    + '<p class="corners-note">▶ 聴くで YouTube Music へ。曲が変わるとこの画面も自動で切り替わります。</p>'
+    + '<div class="corners">' + blocks.join('') + '</div>';
+}
+
+// 未レビュー曲：同じアーティストのレビュー曲＋おまかせだけ出す
+function unreviewedCornersHtml(artist) {
+  var key = String(artist || '').trim().toLowerCase();
+  var same = KikiLogic.pickRandom(state.index.filter(function (t) {
+    return String(t.artist || '').trim().toLowerCase() === key;
+  }), 3);
+  var used = {};
+  same.forEach(function (t) { used[String(t.id)] = true; });
+  var random = KikiLogic.pickRandom(state.index.filter(function (t) { return !used[String(t.id)]; }), 3);
+  return '<h2 class="corners-head">次の一曲コーナー</h2>'
+    + '<p class="corners-note">この曲のレビューが付くまでの間、近いところからどうぞ。</p>'
+    + '<div class="corners">'
+    + relBlockHtml('同じアーティストのレビュー曲', same.map(function (t) { return relCardHtml(t, t.album || ''); }))
+    + relBlockHtml('おまかせ', random.map(function (t) { return relCardHtml(t, t.album || ''); }))
+    + '</div>';
+}
+
+function bindCornerButtons() {
+  document.querySelectorAll('[data-play]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var t = state.byId[el.getAttribute('data-play')];
+      if (t) playTrack(t, el);
+    });
+  });
+  document.querySelectorAll('[data-peek]').forEach(function (el) {
+    el.addEventListener('click', function () { peekReview(el.getAttribute('data-peek')); });
+  });
+  document.querySelectorAll('[data-reshuffle]').forEach(function (el) {
+    el.addEventListener('click', function () { renderCurrent(true); });
+  });
+}
+
+function peekReview(id) {
+  var root = document.getElementById('peekRoot');
+  root.innerHTML = '<div class="peek" id="peekBg"><div class="peek-box"><div class="status">読み込み中…</div></div></div>';
+  document.getElementById('peekBg').addEventListener('click', function (ev) {
+    if (ev.target.id === 'peekBg') root.innerHTML = '';
+  });
+  loadTrack(id).then(function (track) {
+    if (!track) { root.innerHTML = ''; return; }
+    root.innerHTML = '<div class="peek" id="peekBg"><div class="peek-box">'
+      + '<div class="d-title" style="font-size:24px">' + esc(track.title) + '</div>'
+      + '<div class="d-artist">' + esc(track.artist) + '</div>'
+      + '<div class="d-album">' + esc(track.album || '') + (track.year ? '（' + track.year + '）' : '') + '</div>'
+      + '<div class="review">' + reviewHtml(track.review) + '</div>'
+      + '<p style="margin:16px 0 0"><button class="act-btn" id="peekClose">閉じる</button></p>'
+      + '</div></div>';
+    document.getElementById('peekBg').addEventListener('click', function (ev) {
+      if (ev.target.id === 'peekBg') root.innerHTML = '';
+    });
+    document.getElementById('peekClose').addEventListener('click', function () { root.innerHTML = ''; });
+  });
+}
+
+function reviewHtml(review) {
+  return String(review || '').split(/\n\s*\n/).map(function (p) {
+    return '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>';
+  }).join('');
+}
+
+/* ---------- 現在曲の表示 ---------- */
+var current = null; // { md, isNow, hit, detail }
+function renderCurrent(reshuffleOnly) {
+  if (!current) return;
+  var md = current.md, hit = current.hit, detail = current.detail;
+  var title = detail ? detail.title : md.track_name;
+  var artist = detail ? detail.artist : md.artist_name;
+  var album = detail ? detail.album : (md.release_name || '');
+  var year = detail && detail.year ? '（' + detail.year + '）' : '';
+  var html = statusHtml(current.isNow)
+    + '<div class="hero">' + (detail ? coverImg(detail.coverUrl) : '')
+    + '<div><div class="now-label">' + (current.isNow ? '🎧 NOW PLAYING' : '🎧 LAST PLAYED') + '</div>'
+    + '<div class="d-title">' + esc(title) + '</div>'
+    + '<div class="d-artist">' + esc(artist) + '</div>'
+    + (album ? '<div class="d-album">' + esc(album) + year + '</div>' : '')
+    + (detail && detail.tags && detail.tags.length
+        ? '<div class="tags">' + detail.tags.map(function (tg) {
+            return '<span class="chip">' + esc(tg) + '</span>';
+          }).join('') + '</div>' : '')
+    + '</div></div>';
+  if (detail) {
+    html += '<div class="review">' + reviewHtml(detail.review) + '</div>'
+      + cornersHtml(detail);
+  } else {
+    html += '<div class="unreviewed">この曲のレビューはまだありません。'
+      + 'レビューが生成されると、自動でここに表示されます。</div>'
+      + unreviewedCornersHtml(artist);
+  }
+  app.innerHTML = html;
+  bindCornerButtons();
+  if (!reshuffleOnly) window.scrollTo(0, 0);
+}
+
+function showListen(listen, isNow) {
+  var md = listen.track_metadata;
+  var key = normKey(md.artist_name) + '\n' + normKey(md.track_name);
+  var hit = findByArtistTitle(md.artist_name, md.track_name);
+  // 同じ曲・同じレビュー有無なら再描画しない（コーナーを安定させる）
+  if (key === state.currentKey && current && current.isNow === isNow
+      && ((hit && current.hit && String(hit.id) === String(current.hit.id)) || (!hit && !current.hit))) {
+    var st = document.querySelector('.status');
+    if (st) st.outerHTML = statusHtml(isNow);
+    return;
+  }
+  state.currentKey = key;
+  current = { md: md, isNow: isNow, hit: hit, detail: null };
+  if (!hit) {
+    renderCurrent(false);
+    // 未レビュー：索引が古ければ引き直して、レビュー生成済みか再確認
+    if (Date.now() - state.indexAt > CONFIG.INDEX_REFRESH_MS) {
+      loadIndex().then(function () {
+        var hit2 = findByArtistTitle(md.artist_name, md.track_name);
+        if (hit2 && state.currentKey === key) {
+          current.hit = hit2;
+          loadTrack(hit2.id).then(function (detail) {
+            if (state.currentKey !== key) return;
+            current.detail = detail;
+            renderCurrent(false);
+          });
+        }
+      }).catch(function () {});
+    }
+    return;
+  }
+  renderCurrent(false); // まず曲名だけ即表示、レビューは後から差し込む
+  loadTrack(hit.id).then(function (detail) {
+    if (state.currentKey !== key) return; // 既に次の曲へ移っていたら捨てる
+    current.detail = detail;
+    renderCurrent(false);
+  }).catch(function () {
+    state.lastError = 'レビュー取得に失敗しました（次回確認で再試行）';
+    renderCurrent(true);
+  });
+}
+
+function checkNow() {
+  return fetchNowPlaying().then(function (r) {
+    state.lastCheck = new Date();
+    state.lastError = '';
+    if (!r.listen || !r.listen.track_metadata) {
+      app.innerHTML = statusHtml(false)
+        + '<div class="unreviewed">今聴いてる曲が取得できませんでした。曲を再生すると自動で表示されます。</div>';
+      current = null; state.currentKey = '';
+      return;
+    }
+    showListen(r.listen, r.isNow);
+  }).catch(function () {
+    state.lastCheck = new Date();
+    state.lastError = 'ListenBrainz に接続できませんでした';
+    if (current) renderCurrent(true);
+    else app.innerHTML = statusHtml(false)
+      + '<div class="unreviewed">ListenBrainz に接続できませんでした。自動で再試行します。</div>';
+  });
+}
+
+/* ---------- ポーリング ---------- */
+function schedule() {
+  if (state.timer) clearTimeout(state.timer);
+  if (!state.auto) return;
+  state.timer = setTimeout(function tick() {
+    if (document.hidden) { schedule(); return; } // 見ていない間は休む
+    checkNow().then(schedule, schedule);
+  }, CONFIG.POLL_MS);
+}
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && state.auto) { checkNow().then(schedule, schedule); }
+});
+
+var autoBtn = document.getElementById('autoBtn');
+autoBtn.addEventListener('click', function () {
+  state.auto = !state.auto;
+  autoBtn.textContent = state.auto ? '🔄 自動更新 ON' : '⏸ 自動更新 OFF';
+  autoBtn.className = 'hbtn' + (state.auto ? '' : ' off');
+  if (state.auto) checkNow().then(schedule, schedule);
+  else if (state.timer) clearTimeout(state.timer);
+  if (current) renderCurrent(true);
+});
+document.getElementById('refreshBtn').addEventListener('click', function () {
+  checkNow().then(schedule, schedule);
+});
+
+/* ---------- 起動 ---------- */
+loadIndex().then(function () {
+  return checkNow();
+}).then(schedule, schedule).catch(function (err) {
+  app.innerHTML = '<div class="unreviewed">データの取得に失敗しました：' + esc(err.message || err) + '</div>';
+});
+</script>
+</body>
+</html>
