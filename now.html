@@ -318,13 +318,25 @@ function findByArtistTitle(artist, title) {
 }
 
 /* ---------- 再生（聞き漁り v0.10 方式：公式音源・リマスター優先、なければ検索） ---------- */
+
+/* Android: Chromeの空タブ経由を避け、YTMアプリを直接起動する intent URL。
+   アプリが無ければ browser_fallback_url（従来のhttps URL）へ戻る。 */
+function isAndroidYtm() { return /Android/i.test(navigator.userAgent || ''); }
+function ytmOpenUrl(url) {
+  if (!isAndroidYtm()) return url;
+  var m = String(url).match(/^https:\/\/(music\.youtube\.com\/.*)$/);
+  if (!m) return url;
+  return 'intent://' + m[1] + '#Intent;scheme=https;package=com.google.android.apps.youtube.music;S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
+}
 var ytmWin = null;
 function reserveYtmWindow() {
   if (ytmWin) { try { if (!ytmWin.closed) return ytmWin; } catch (e) {} }
+  if (isAndroidYtm()) return null; /* 空タブ＝Chrome一瞬表示の原因なので開かない */
   ytmWin = window.open('about:blank', 'ytmPlayer');
   return ytmWin;
 }
 function navigateYtm(win, url) {
+  if (isAndroidYtm()) { window.location.href = ytmOpenUrl(url); return; }
   if (win) { try { win.location.href = url; win.focus(); return; } catch (e) {} }
   ytmWin = window.open(url, 'ytmPlayer');
 }
