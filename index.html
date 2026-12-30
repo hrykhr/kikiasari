@@ -384,7 +384,22 @@ function navigateYtm(win, url) {
   if (isAndroidYtm()) { window.location.href = ytmOpenUrl(url); return; }
   if (ytmHelperReady) {
     if (win) { try { win.close(); } catch (e) {} }
+    var answered = false;
+    var onOpenResult = function (ev) {
+      if (!ev.data || ev.data.type !== 'ytm-tab-helper-open-result') return;
+      if (ev.data.url !== url) return;
+      answered = true;
+      window.removeEventListener('message', onOpenResult);
+      if (!ev.data.ok) window.open(url, 'ytmPlayer');
+    };
+    window.addEventListener('message', onOpenResult);
     window.postMessage({ type: 'ytm-tab-helper', url: url }, '*');
+    setTimeout(function () {
+      if (!answered) {
+        window.removeEventListener('message', onOpenResult);
+        window.open(url, 'ytmPlayer');
+      }
+    }, 1500);
     return;
   }
   if (win) {
