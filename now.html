@@ -362,7 +362,16 @@ function reserveYtmWindow() {
 /* v0.11: PC用 Chrome拡張 YTM Tab Helper がいれば、YTMタブを1つ使い回す */
 var ytmHelperReady = false;
 window.addEventListener('message', function (ev) {
-  if (ev.data && ev.data.type === 'ytm-tab-helper-ready') ytmHelperReady = true;
+  if (ev.data && ev.data.type === 'ytm-tab-helper-ready' && !ytmHelperReady) {
+    ytmHelperReady = true;
+    var badge = document.createElement('div');
+    badge.textContent = 'YTM Tab Helper 接続済み';
+    badge.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:9999;'
+      + 'background:#222;color:#9f9;padding:4px 10px;border-radius:12px;'
+      + 'font-size:12px;opacity:0.85;pointer-events:none';
+    document.body.appendChild(badge);
+    setTimeout(function () { badge.remove(); }, 4000);
+  }
 });
 window.postMessage({ type: 'ytm-tab-helper-ping' }, '*');
 function navigateYtm(win, url) {
