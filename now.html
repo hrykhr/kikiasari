@@ -353,6 +353,7 @@ function ytmOpenUrl(url) {
 }
 var ytmWin = null;
 function reserveYtmWindow() {
+  if (ytmHelperReady) return null; /* 拡張がタブを使い回すので空タブは開かない */
   if (ytmWin) { try { if (!ytmWin.closed) return ytmWin; } catch (e) {} }
   if (isAndroidYtm()) return null; /* 空タブ＝Chrome一瞬表示の原因なので開かない */
   ytmWin = window.open('about:blank', 'ytmPlayer');
@@ -363,6 +364,7 @@ var ytmHelperReady = false;
 window.addEventListener('message', function (ev) {
   if (ev.data && ev.data.type === 'ytm-tab-helper-ready') ytmHelperReady = true;
 });
+window.postMessage({ type: 'ytm-tab-helper-ping' }, '*');
 function navigateYtm(win, url) {
   if (isAndroidYtm()) { window.location.href = ytmOpenUrl(url); return; }
   if (ytmHelperReady) {

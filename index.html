@@ -344,6 +344,7 @@ function ytmOpenUrl(url) {
 var ytmWin = null;
 function openYtm(url) {
   if (isAndroidYtm()) { window.location.href = ytmOpenUrl(url); return; }
+  if (ytmHelperReady) { window.postMessage({ type: 'ytm-tab-helper', url: url }, '*'); return; }
   if (ytmWin) {
     try {
       if (!ytmWin.closed) { ytmWin.location.href = url; ytmWin.focus(); return; }
@@ -356,6 +357,7 @@ function openYtm(url) {
 // フォールバックが起きやすい。クリック直後に空タブを開いておき、
 // 解決できたらそのタブを再生ページへ遷移させる（Magazineと同じ方式）。
 function reserveYtmWindow() {
+  if (ytmHelperReady) return null; /* 拡張がタブを使い回すので空タブは開かない */
   if (ytmWin) {
     try { if (!ytmWin.closed) return ytmWin; } catch (e) { /* 参照切れ */ }
   }
@@ -368,6 +370,7 @@ var ytmHelperReady = false;
 window.addEventListener('message', function (ev) {
   if (ev.data && ev.data.type === 'ytm-tab-helper-ready') ytmHelperReady = true;
 });
+window.postMessage({ type: 'ytm-tab-helper-ping' }, '*');
 function navigateYtm(win, url) {
   if (isAndroidYtm()) { window.location.href = ytmOpenUrl(url); return; }
   if (ytmHelperReady) {
