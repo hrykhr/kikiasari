@@ -259,18 +259,41 @@ function coverImg(url) {
 }
 
 /* ---------- 索引（聞き漁りAPI） ---------- */
+/* v0.11: 高速化。聞き漁りと同じ索引・詳細キャッシュを共有する */
+var LS_INDEX_KEY = 'kikiasari_index_v011';
+var LS_TRACK_PREFIX = 'kikiasari_track_v011_';
+function lsGet_(key) {
+  try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+}
+function lsPut_(key, obj) {
+  try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) {}
+}
+function setIndex_(tracks) {
+  state.index = tracks;
+  state.byId = {};
+  state.index.forEach(function (t) { state.byId[String(t.id)] = t; });
+  state.indexAt = Date.now();
+}
 function loadIndex() {
-  return fetchJson(apiUrl('index')).then(function (j) {
+  var cached = lsGet_(LS_INDEX_KEY);
+  var fresh = fetchJson(apiUrl('index')).then(function (j) {
     if (!j.ok) throw new Error(j.error || 'api error');
-    state.index = j.tracks;
-    state.byId = {};
-    state.index.forEach(function (t) { state.byId[String(t.id)] = t; });
-    state.indexAt = Date.now();
+    lsPut_(LS_INDEX_KEY, j.tracks);
+    setIndex_(j.tracks);
     return state.index;
   });
+  if (cached && cached.length) {
+    setIndex_(cached);
+    fresh.catch(function () {});
+    return Promise.resolve(state.index);
+  }
+  return fresh;
 }
 function loadTrack(id) {
+  var cached = lsGet_(LS_TRACK_PREFIX + id);
+  if (cached) return Promise.resolve(cached);
   return fetchJson(apiUrl('track', '&id=' + encodeURIComponent(id))).then(function (j) {
+    if (j.ok && j.track) lsPut_(LS_TRACK_PREFIX + id, j.track);
     return j.ok ? j.track : null;
   });
 }
