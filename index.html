@@ -529,6 +529,7 @@ function renderTrack() {
       + '<div class="d-artist">' + esc(track.artist) + '</div>'
       + '<div class="d-album">' + esc(track.album || '') + (track.year ? '（' + track.year + '）' : '') + '</div>'
       + '<button class="play-btn" id="playBtn">▶ YouTube Music で聴く</button>'
+      + '<button class="play-btn" id="queueBtn" style="display:none;margin-left:8px">⏭ 次に再生</button>'
       + '<div class="play-note">曲を特定して再生ページへ直接飛びます（引けない曲だけ検索結果へ）'
       + '　<a href="#" id="searchLink">🔍 検索で探し直す</a></div>'
       + '</div></div>'
@@ -573,6 +574,23 @@ function renderTrack() {
     });
     document.querySelectorAll('[data-reshuffle]').forEach(function (el) {
       el.addEventListener('click', function () { render(); });
+    });
+    var queueBtn = document.getElementById('queueBtn');
+    if (ytmHelperReady) queueBtn.style.display = '';
+    queueBtn.addEventListener('click', function () {
+      queueBtn.disabled = true; queueBtn.textContent = '⏭ 追加中…';
+      var onResult = function (ev) {
+        if (!ev.data || ev.data.type !== 'ytm-tab-helper-queue-result') return;
+        window.removeEventListener('message', onResult);
+        queueBtn.disabled = false;
+        queueBtn.textContent = ev.data.ok ? '⏭ 追加しました' : '⏭ 追加できませんでした';
+        setTimeout(function () { queueBtn.textContent = '⏭ 次に再生'; }, 3000);
+      };
+      window.addEventListener('message', onResult);
+      window.postMessage({
+        type: 'ytm-tab-helper-queue',
+        query: track.artist + ' ' + track.title, title: track.title
+      }, '*');
     });
     var playBtn = document.getElementById('playBtn');
     playBtn.addEventListener('click', function () {
