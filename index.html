@@ -363,8 +363,18 @@ function reserveYtmWindow() {
   ytmWin = window.open('about:blank', 'ytmPlayer');
   return ytmWin;
 }
+/* v0.11: PC用 Chrome拡張 YTM Tab Helper がいれば、YTMタブを1つ使い回す */
+var ytmHelperReady = false;
+window.addEventListener('message', function (ev) {
+  if (ev.data && ev.data.type === 'ytm-tab-helper-ready') ytmHelperReady = true;
+});
 function navigateYtm(win, url) {
   if (isAndroidYtm()) { window.location.href = ytmOpenUrl(url); return; }
+  if (ytmHelperReady) {
+    if (win) { try { win.close(); } catch (e) {} }
+    window.postMessage({ type: 'ytm-tab-helper', url: url }, '*');
+    return;
+  }
   if (win) {
     try { win.location.href = url; win.focus(); return; } catch (e) { /* 下へ */ }
   }
